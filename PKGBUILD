@@ -3,7 +3,7 @@ pkgver=0.3.0
 pkgrel=1
 pkgdesc="Simpler - Made with Qt"
 arch=('x86_64')
-url="https://github.com/yourusername/r-gui-2"
+url="https://github.com/pachadotdev/simpler"
 license=('Apache-2.0')
 depends=('r>=4.0.0' 'qt6-base')
 makedepends=('git' 'cmake>=3.16' 'gcc')
@@ -31,7 +31,7 @@ build() {
     cd build
     
     # Configure
-    cmake ../r-gui-2 \
+    cmake .. \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/usr
     
@@ -48,8 +48,7 @@ package() {
     # Install desktop file
     install -Dm644 "${startdir}/simpler.desktop" "${pkgdir}/usr/share/applications/simpler.desktop"
     
-    # Install icon (if exists)
-    if [ -f "${startdir}/simpler.png" ]; then
-        install -Dm644 "${startdir}/simpler.png" "${pkgdir}/usr/share/pixmaps/simpler.png"
-    fi
+    # Install icons
+    install -Dm644 "${startdir}/simpler-logo.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/simpler.svg"
+    install -Dm644 "${startdir}/src/simpler.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/simpler.png"
 }

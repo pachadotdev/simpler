@@ -5,4 +5,7 @@
     <file alias="hack-italic.ttf">../fonts/hack/Hack-Italic.ttf</file>
     <file alias="hack-bolditalic.ttf">../fonts/hack/Hack-BoldItalic.ttf</file>
   </qresource>
+  <qresource prefix="/icons">
+    <file alias="simpler.png">simpler.png</file>
+  </qresource>
 </RCC>

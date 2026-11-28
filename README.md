@@ -58,7 +58,7 @@ for Ubuntu, Fedora, or another distribution of the extremely fragmented Linux ec
 
 ```bash
 ./build.sh --package
-sudo pacman -U --noconfirm grog-1.0.0-1-x86_64.pkg.tar.zst
+sudo pacman -U simpler-*.pkg.tar.zst
 ```
 
 ## License

@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include <QApplication>
+#include <QIcon>
 #include <QFontDatabase>
 #include <QtLogging>
 
@@ -44,6 +45,7 @@ int main(int argc, char *argv[])
     app.setApplicationVersion("0.1.0");
     app.setOrganizationName("Simpler");
     app.setDesktopFileName("simpler");  // Without .desktop suffix
+    app.setWindowIcon(QIcon::fromTheme("simpler", QIcon(":/icons/simpler.png")));
     
     MainWindow window;
     window.show();

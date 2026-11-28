@@ -95,6 +95,15 @@ install(TARGETS ${PROJECT_NAME}
     RUNTIME DESTINATION bin
 )
 
+# Desktop integration (launcher entry and icon)
+install(FILES ${CMAKE_SOURCE_DIR}/simpler.desktop
+    DESTINATION share/applications)
+install(FILES ${CMAKE_SOURCE_DIR}/simpler-logo.svg
+    DESTINATION share/icons/hicolor/scalable/apps
+    RENAME simpler.svg)
+install(FILES ${CMAKE_SOURCE_DIR}/src/simpler.png
+    DESTINATION share/icons/hicolor/256x256/apps)
+
 # Copy gogh-themes into the binary output directory so the app always
 # finds `./gogh-themes` next to the executable during development.
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
