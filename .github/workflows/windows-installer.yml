@@ -6,7 +6,11 @@ on:
       version:
         description: 'Version string (e.g. 1.2.3)'
         required: false
-        default: '0.3.0'
+        default: '0.4.0'
+      r_version:
+        description: 'R version to bundle (e.g. 4.5.1)'
+        required: false
+        default: '4.5.1'
 
 jobs:
   build-windows:
@@ -93,6 +97,28 @@ jobs:
           Copy-Item -Recurse fonts        installer\staging\fonts
           Copy-Item -Recurse simplerapi     installer\staging\simplerapi
 
+      # -- Bundle R and Rtools -----------------------------------------------
+      - name: Download R installer
+        shell: pwsh
+        run: |
+          $rVer = "${{ inputs.r_version }}"
+          $url = "https://cran.r-project.org/bin/windows/base/R-${rVer}-win.exe"
+          Write-Host "Downloading R ${rVer} from ${url}"
+          Invoke-WebRequest -Uri $url -OutFile installer\staging\R-installer.exe
+
+      - name: Download Rtools 4.5 installer
+        shell: pwsh
+        run: |
+          $page = (Invoke-WebRequest "https://cran.r-project.org/bin/windows/Rtools/rtools45/files/").Content
+          if ($page -match 'href="(rtools45[^"]+\.exe)"') {
+            $file = $matches[1]
+            $url  = "https://cran.r-project.org/bin/windows/Rtools/rtools45/files/$file"
+            Write-Host "Downloading Rtools from ${url}"
+            Invoke-WebRequest -Uri $url -OutFile installer\staging\rtools-installer.exe
+          } else {
+            Write-Error "Could not find Rtools 4.5 installer on CRAN"; exit 1
+          }
+
       - name: Build simplerapi R package tarball
         shell: pwsh
         run: |
@@ -157,6 +183,7 @@ jobs:
         run: >
           makensis
           /DAPP_VERSION=${{ steps.version.outputs.version }}
+          /DR_VERSION=${{ inputs.r_version }}
           installer\windows-installer.nsi
 
       # -- 9. Publish artifacts ----------------------------------------------

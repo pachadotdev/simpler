@@ -14,6 +14,10 @@
 !define REG_UNINST_KEY  "Software\Microsoft\Windows\CurrentVersion\Uninstall\Simpler"
 !define REG_APP_KEY     "Software\Simpler"
 
+!ifndef R_VERSION
+  !define R_VERSION "4.5.1"
+!endif
+
 Name          "${APP_NAME} ${APP_VERSION}"
 OutFile       "Simpler-${APP_VERSION}-Setup.exe"
 InstallDir    "$PROGRAMFILES64\Simpler"
@@ -35,7 +39,8 @@ Var Rscript
 !define MUI_WELCOMEPAGE_TEXT \
   "This wizard will install ${APP_NAME} ${APP_VERSION} on your computer.$\r$\n$\r$\n\
    Simpler is a lightweight Qt-based IDE for the R programming language.$\r$\n$\r$\n\
-   This installer bundles the simplerapi R package. An existing R installation is required.$\r$\n$\r$\n\
+   This installer bundles R ${R_VERSION}, Rtools 4.5 and the simplerapi R package.$\r$\n$\r$\n\
+   Untick R if you already have R installed. Untick Rtools if you do not need to install R packages from source (CRAN binaries work without it).$\r$\n$\r$\n\
    Click Next to continue."
 !define MUI_FINISHPAGE_RUN         "$INSTDIR\${APP_EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT    "Launch Simpler"
@@ -119,6 +124,39 @@ Section "Simpler (required)" SecMain
   ; -- Write uninstaller ----------------------------------------------------
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
+
+SectionEnd
+
+; ===============================================================================
+; R
+; ===============================================================================
+Section "R ${R_VERSION}" SecR
+
+  DetailPrint "Installing R ${R_VERSION}..."
+  SetOutPath "$TEMP"
+  File "/oname=R-installer.exe" "staging\R-installer.exe"
+  ExecWait '"$TEMP\R-installer.exe" /VERYSILENT /NORESTART /DIR="$PROGRAMFILES64\R\R-${R_VERSION}"'
+  Delete "$TEMP\R-installer.exe"
+
+  ; Let Simpler locate R without it being on PATH.
+  WriteRegExpandStr HKLM \
+    "SYSTEM\CurrentControlSet\Control\Session Manager\Environment" \
+    "R_HOME" "$PROGRAMFILES64\R\R-${R_VERSION}"
+  SendMessage ${HWND_BROADCAST} ${WM_WININICHANGE} 0 "STR:Environment" /TIMEOUT=5000
+  System::Call 'Kernel32::SetEnvironmentVariableA(t "R_HOME", t "$PROGRAMFILES64\R\R-${R_VERSION}") i'
+
+SectionEnd
+
+; ===============================================================================
+; Rtools 4.5
+; ===============================================================================
+Section "Rtools 4.5 (compiler toolchain for R packages)" SecRTools
+
+  DetailPrint "Installing Rtools 4.5..."
+  SetOutPath "$TEMP"
+  File "/oname=rtools-installer.exe" "staging\rtools-installer.exe"
+  ExecWait '"$TEMP\rtools-installer.exe" /VERYSILENT /NORESTART'
+  Delete "$TEMP\rtools-installer.exe"
 
 SectionEnd
 
@@ -213,5 +251,7 @@ SectionEnd
 ; -- Section descriptions (shown on the components page) -----------------------
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecMain}    "Simpler application files (required)."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecR}       "R ${R_VERSION}. Untick if R is already installed."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecRTools}  "Rtools 4.5, needed only to install R packages from source (e.g. packages with C/C++/Fortran code not available as CRAN binaries). Untick if you do not need it."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecRPkg}    "Copies jsonlite and simplerapi R packages into your existing R installation."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
