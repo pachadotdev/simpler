@@ -361,6 +361,9 @@ void MainWindow::setupConnections()
             return;
         }
 
+        if (activateOpenFile(path))
+            return;
+
         // Everything else: open as plain text in the editor.
         // We try to read the file; if it looks binary we fall back to the OS.
         QFile file(path);
@@ -512,6 +515,25 @@ void MainWindow::newFile()
     addNewEditorTab("Untitled");
 }
 
+bool MainWindow::activateOpenFile(const QString &path)
+{
+    auto normalizedPath = [](const QString &filePath) {
+        const QFileInfo info(filePath);
+        const QString canonical = info.canonicalFilePath();
+        return canonical.isEmpty() ? info.absoluteFilePath() : canonical;
+    };
+    const QString target = normalizedPath(path);
+    for (int i = 0; i < editorTabs->count(); ++i) {
+        const QString openPath = editorTabs->widget(i)->property("filePath").toString();
+        if (!openPath.isEmpty() && normalizedPath(openPath) == target) {
+            editorTabs->setCurrentIndex(i);
+            editorTabs->widget(i)->setFocus();
+            return true;
+        }
+    }
+    return false;
+}
+
 void MainWindow::openFile()
 {
     QString fileName = QFileDialog::getOpenFileName(this,
@@ -533,6 +555,9 @@ void MainWindow::openFile()
             return;
         }
         
+        if (activateOpenFile(fileName))
+            return;
+
         QFile file(fileName);
         if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
             QTextStream in(&file);

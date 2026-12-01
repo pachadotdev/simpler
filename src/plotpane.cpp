@@ -42,9 +42,6 @@ PlotPane::PlotPane(const QString &plotChannelFile, const QString &plotSizeFile,
     m_saveBtn = new QPushButton(tr("Save…"), this);
     m_saveBtn->setToolTip(tr("Save the current plot as an image"));
 
-    for (QPushButton *b : {m_zoomOutBtn, m_zoomFitBtn, m_zoomInBtn})
-        b->setFixedWidth(32);
-
     tbLayout->addWidget(m_saveBtn);
     tbLayout->addStretch();
     tbLayout->addWidget(m_zoomOutBtn);

@@ -1,4 +1,4 @@
-setwd('~/Documents/r-gui-2')
+setwd('~/Documents/simpler')
 
 # these should be listed in the environment pane
 x = 1

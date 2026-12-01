@@ -73,12 +73,10 @@ HelpPane::HelpPane(TerminalWidget *terminal, QWidget *parent)
     searchRow->setSpacing(4);
 
     m_backBtn = new QPushButton(tr("Back"), this);
-    m_backBtn->setFixedWidth(50);
     m_backBtn->setEnabled(false);
     searchRow->addWidget(m_backBtn);
 
     m_homeBtn = new QPushButton(tr("Home"), this);
-    m_homeBtn->setFixedWidth(50);
     m_homeBtn->setToolTip(tr("Go to R help home"));
     searchRow->addWidget(m_homeBtn);
 
@@ -88,7 +86,6 @@ HelpPane::HelpPane(TerminalWidget *terminal, QWidget *parent)
     searchRow->addWidget(m_searchBar, 1);
 
     m_searchBtn = new QPushButton(tr("Search"), this);
-    m_searchBtn->setFixedWidth(60);
     searchRow->addWidget(m_searchBtn);
 
     layout->addLayout(searchRow);

@@ -79,6 +79,7 @@ private:
     QString m_currentDir;           // last directory opened via Open Directory
 
     CodeEditor *getCurrentEditor();
+    bool activateOpenFile(const QString &path);
     void addNewEditorTab(const QString &title = "Untitled");
     void updateTabTitle(int index, bool modified);
     void setWorkingDirectory(const QString &path);
