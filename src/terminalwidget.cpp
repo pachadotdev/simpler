@@ -27,6 +27,8 @@
 #include <QTimer>
 #include <QWheelEvent>
 #include <atomic>
+#include <cerrno>
+#include <cstring>
 
 // ── Platform-specific headers ─────────────────────────────────────────────────
 
@@ -541,13 +543,15 @@ void TerminalWidget::startPty()
     }
     QByteArray resolvedBuf = resolvedPath.toLocal8Bit();
     argv[0] = resolvedBuf.constData();
+    const QByteArray homeDir = QDir::homePath().toLocal8Bit();
+    const QByteArray startDir = m_workingDir.isEmpty() ? homeDir : m_workingDir.toLocal8Bit();
 
     char slaveName[256] = {};
     shellPid = forkpty(&ptyFd, slaveName, nullptr, &ws);
     if (shellPid == 0) {
         // Child: change to the requested working directory (fallback to home).
-        const QString startDir = m_workingDir.isEmpty() ? QDir::homePath() : m_workingDir;
-        ::chdir(startDir.toLocal8Bit().constData());
+        if (::chdir(startDir.constData()) != 0 && ::chdir(homeDir.constData()) != 0)
+            ::_exit(1);
         ::execve(argv[0],
                  const_cast<char *const *>(argv.data()),
                  const_cast<char *const *>(envp.data()));
@@ -634,7 +638,22 @@ void TerminalWidget::writeToPty(const QByteArray &data)
               static_cast<DWORD>(data.size()), &written, nullptr);
 #else
     if (ptyFd < 0) return;
-    ::write(ptyFd, data.constData(), static_cast<size_t>(data.size()));
+    qsizetype offset = 0;
+    while (offset < data.size()) {
+        const ssize_t written = ::write(ptyFd, data.constData() + offset,
+                                        static_cast<size_t>(data.size() - offset));
+        if (written > 0) {
+            offset += written;
+        } else if (written < 0 && errno == EINTR) {
+            continue;
+        } else {
+            if (written < 0)
+                qWarning() << "Failed to write to PTY:" << std::strerror(errno);
+            else
+                qWarning() << "Failed to write to PTY: no bytes written";
+            break;
+        }
+    }
 #endif
 }
 
@@ -659,7 +678,7 @@ void TerminalWidget::writeToPtySilent(const QByteArray &data)
         noecho.c_lflag &= ~static_cast<tcflag_t>(ECHO | ECHONL);
         ::tcsetattr(terminalFd, TCSANOW, &noecho);
     }
-    ::write(ptyFd, data.constData(), static_cast<size_t>(data.size()));
+    writeToPty(data);
     if (haveTio) {
         // The line discipline may echo the bytes after write() returns.
         // Keep echo disabled long enough for R to consume the line, then

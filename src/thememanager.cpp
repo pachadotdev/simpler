@@ -37,13 +37,13 @@ void ThemeManager::initializeThemes()
     EditorTheme dark;
     dark.name = "Dark";
     dark.variant = "dark";
-    dark.background = QColor("#1e1f22");
+    dark.background = QColor("#181a1c");
     dark.foreground = QColor("#dfe1e5");
     dark.cursor = QColor("#dfe1e5");
     dark.selection = QColor("#375a82");
     dark.lineHighlight = QColor("#2a2b2e");
     dark.lineNumber = QColor("#85888e");
-    dark.lineNumberBg = QColor("#1e1f22");
+    dark.lineNumberBg = QColor("#181a1c");
     dark.keyword = QColor("#cf8e6d");
     dark.function = QColor("#56a8f5");
     dark.string = QColor("#6aab73");
@@ -149,12 +149,12 @@ QString ThemeManager::toStyleSheet(const EditorTheme &theme) const
     QString font = monospaceFontName;
     font.replace('\'', "\\'");
     const bool dark = theme.variant == "dark";
-    const QString chrome = dark ? "#2b2d30" : "#f2f3f5";
+    const QString chrome = dark ? "#26282c" : "#f2f3f5";
     const QString border = dark ? "#393b40" : "#d3d5d9";
     const QString accent = dark ? "#4c8ed9" : "#3574c7";
 
     return QString(
-        "QMainWindow, QWidget { background-color: %1; color: %2; }"
+        "QMainWindow, QWidget { background-color: %7; color: %2; }"
         "TerminalWidget, QPlainTextEdit, QTextEdit { background-color: %1; color: %2; }"
         "QPlainTextEdit, QTextEdit { selection-background-color: %3; font-family: '%6', monospace; }"
         "QMenuBar, QToolBar, QStatusBar { background-color: %7; color: %2; }"
@@ -166,11 +166,13 @@ QString ThemeManager::toStyleSheet(const EditorTheme &theme) const
         "QMenu::item { padding: 5px 24px; }"
         "QDockWidget { background-color: %7; color: %2; }"
         "QDockWidget::title { background-color: %7; padding: 5px; }"
-        "QTabWidget::pane { border: none; border-top: 1px solid %8; background-color: %1; }"
+        "QTabWidget::pane { border: 1px solid %8; border-radius: 6px;"
+        " padding: 4px; background-color: %1; }"
         "QTabWidget::tab-bar { left: 0px; }"
         "QTabBar { background-color: %7; border: none; }"
         "QTabBar::tab { background-color: %7; color: %4; padding: 6px 12px;"
-        " border: none; border-bottom: 2px solid transparent; }"
+        " border: none; border-bottom: 2px solid transparent;"
+        " border-top-left-radius: 5px; border-top-right-radius: 5px; }"
         "QTabBar::tab:hover { background-color: %5; color: %2; }"
         "QTabBar::tab:selected { background-color: %1; color: %2; border-bottom: 2px solid %9; }"
         "QSplitter::handle { background-color: %8; }"
@@ -179,13 +181,15 @@ QString ThemeManager::toStyleSheet(const EditorTheme &theme) const
         "QSplitter::handle:hover, QSplitter::handle:pressed { background-color: %9; }"
         "QFrame, QAbstractScrollArea { border: none; }"
         "QScrollBar:vertical { background: %7; width: 10px; }"
-        "QScrollBar::handle:vertical { background: %4; min-height: 24px; }"
+        "QScrollBar::handle:vertical { background: %4; min-height: 24px; border-radius: 5px; }"
         "QScrollBar:horizontal { background: %7; height: 10px; }"
-        "QScrollBar::handle:horizontal { background: %4; min-width: 24px; }"
-        "QPushButton { background-color: %7; color: %2; border: 1px solid %8; padding: 5px 10px; }"
+        "QScrollBar::handle:horizontal { background: %4; min-width: 24px; border-radius: 5px; }"
+        "QPushButton { background-color: %7; color: %2; border: 1px solid %8;"
+        " border-radius: 4px; padding: 5px 10px; }"
         "QPushButton:hover, QToolButton:hover { background-color: %5; }"
         "QToolButton { background-color: transparent; color: %2; border: none; padding: 4px; }"
-        "QLineEdit, QComboBox { background-color: %1; color: %2; border: 1px solid %8; padding: 4px; }"
+        "QLineEdit, QComboBox { background-color: %1; color: %2; border: 1px solid %8;"
+        " border-radius: 4px; padding: 4px; }"
         "QLineEdit:focus, QComboBox:focus { border: 1px solid %9; }"
         "QListWidget, QTreeView, QTableView { background-color: %1; color: %2;"
         " alternate-background-color: %5; selection-background-color: %3; border: none; }"
@@ -200,7 +204,7 @@ void ThemeManager::applyTheme(const EditorTheme &theme) const
     qApp->setStyleSheet(toStyleSheet(theme));
 
     QPalette pal;
-    pal.setColor(QPalette::Window, theme.background);
+    pal.setColor(QPalette::Window, theme.variant == "dark" ? QColor("#26282c") : QColor("#f2f3f5"));
     pal.setColor(QPalette::WindowText, theme.foreground);
     pal.setColor(QPalette::Base, theme.background);
     pal.setColor(QPalette::Text, theme.foreground);
