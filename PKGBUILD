@@ -1,5 +1,5 @@
 pkgname=simpler
-pkgver=0.3.0
+pkgver=0.4.0
 pkgrel=1
 pkgdesc="Simpler - Made with Qt"
 arch=('x86_64')
