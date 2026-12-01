@@ -21,6 +21,11 @@
 #include <QStandardPaths>
 #include <QDir>
 #include <QSplitter>
+#include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QVBoxLayout>
 #include <QShortcut>
 #include <QDesktopServices>
 #include <QUrl>
@@ -229,14 +234,10 @@ void MainWindow::createMenus()
     // View menu
     viewMenu = menuBar()->addMenu(tr("&View"));
 
-    QAction *themeAct = new QAction(tr("Change &Theme..."), this);
+    QAction *themeAct = new QAction(tr("&Theme..."), this);
     themeAct->setShortcut(Qt::CTRL | Qt::Key_T);
     connect(themeAct, &QAction::triggered, this, &MainWindow::changeTheme);
     viewMenu->addAction(themeAct);
-
-    QAction *fontAct = new QAction(tr("Change &Monospace Font..."), this);
-    connect(fontAct, &QAction::triggered, this, &MainWindow::changeMonospaceFont);
-    viewMenu->addAction(fontAct);
 
     viewMenu->addSeparator();
 
@@ -804,15 +805,39 @@ void MainWindow::changeTheme()
 {
     ThemeManager &themeMgr = ThemeManager::instance();
     const QStringList themes = themeMgr.availableThemes();
-    bool ok = false;
-    const QString selectedTheme = QInputDialog::getItem(
-        this, tr("Select Theme"), tr("Theme:"), themes,
-        qMax(0, themes.indexOf(themeMgr.currentTheme().name)), false, &ok);
+    const QStringList fonts = themeMgr.availableMonospaceFonts();
 
-    if (ok && !selectedTheme.isEmpty()) {
-        
-        qDebug() << "Applying theme:" << selectedTheme;
-        
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Theme"));
+    QVBoxLayout *layout = new QVBoxLayout(&dialog);
+    QFormLayout *form = new QFormLayout;
+    QComboBox *themeBox = new QComboBox(&dialog);
+    themeBox->addItems(themes);
+    themeBox->setCurrentText(themeMgr.currentTheme().name);
+    form->addRow(tr("Theme:"), themeBox);
+    QComboBox *fontBox = new QComboBox(&dialog);
+    fontBox->addItems(fonts);
+    fontBox->setCurrentText(themeMgr.monospaceFont());
+    fontBox->setEnabled(!fonts.isEmpty());
+    form->addRow(tr("Monospace font:"), fontBox);
+    layout->addLayout(form);
+    QDialogButtonBox *buttons = new QDialogButtonBox(
+        QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+
+    const QString selectedFont = fontBox->currentText();
+    if (!selectedFont.isEmpty() && selectedFont != themeMgr.monospaceFont()) {
+        themeMgr.setMonospaceFont(selectedFont);
+        applyMonospaceFont();
+    }
+
+    const QString selectedTheme = themeBox->currentText();
+    if (selectedTheme != themeMgr.currentTheme().name) {
         themeMgr.setCurrentTheme(selectedTheme);
         EditorTheme theme = themeMgr.currentTheme();
         
@@ -853,30 +878,7 @@ void MainWindow::changeTheme()
         if (helpPane) {
             helpPane->setTheme(theme);
         }
-
-        qDebug() << "Theme applied successfully:" << selectedTheme;
     }
-}
-
-void MainWindow::changeMonospaceFont()
-{
-    ThemeManager &themeMgr = ThemeManager::instance();
-    const QStringList fonts = themeMgr.availableMonospaceFonts();
-    if (fonts.isEmpty()) {
-        QMessageBox::warning(this, tr("Font Error"),
-                             tr("No system monospace fonts were found."));
-        return;
-    }
-
-    bool ok = false;
-    const QString selected = QInputDialog::getItem(
-        this, tr("Select Monospace Font"), tr("Font family:"), fonts,
-        qMax(0, fonts.indexOf(themeMgr.monospaceFont())), false, &ok);
-    if (!ok || selected.isEmpty() || selected == themeMgr.monospaceFont())
-        return;
-
-    themeMgr.setMonospaceFont(selected);
-    applyMonospaceFont();
 }
 
 void MainWindow::applyMonospaceFont()
