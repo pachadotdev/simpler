@@ -184,6 +184,8 @@ QString ThemeManager::toStyleSheet(const EditorTheme &theme) const
         "QScrollBar::handle:vertical { background: %4; min-height: 24px; border-radius: 5px; }"
         "QScrollBar:horizontal { background: %7; height: 10px; }"
         "QScrollBar::handle:horizontal { background: %4; min-width: 24px; border-radius: 5px; }"
+        "QScrollBar::add-page, QScrollBar::sub-page { background: %7; }"
+        "QScrollBar::add-line, QScrollBar::sub-line { width: 0px; height: 0px; }"
         "QPushButton { background-color: %7; color: %2; border: 1px solid %8;"
         " border-radius: 4px; padding: 5px 10px; }"
         "QPushButton:hover, QToolButton:hover { background-color: %5; }"

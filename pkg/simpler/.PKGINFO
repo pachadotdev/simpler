@@ -6,7 +6,7 @@ xdata = pkgtype=pkg
 pkgver = 0.4.0-1
 pkgdesc = Simpler - Made with Qt
 url = https://github.com/pachadotdev/simpler
-builddate = 1796147701
+builddate = 1796150356
 packager = Unknown Packager
 size = 1832878
 arch = x86_64
