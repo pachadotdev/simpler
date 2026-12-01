@@ -6,7 +6,7 @@ Suggested donation of 1 GBP
 
 ## Goals 
 
-Simpler is a lightweight Integrated Development Environment (IDE) for the R Programming Language, built using the Qt framework, with the goal of providing a minimal expansion over the R GUI for Windows but multiplatform (Linux, Windows, MacOS or anything that supports Qt and can build C++ code).
+Simpler is a lightweight Integrated Development Environment (IDE) for the R Programming Language, built using the Qt framework, with the goal of providing a minimal expansion over the R GUI for Windows but multiplatform (Linux, Windows and MacOS).
 
 I find the R GUI really nice but too minimal for some users, so Simpler aims to be something in between the R GUI and Stata, organizing eerything into a single window while keeping things simple and fast.
 
@@ -30,13 +30,14 @@ Nice features for R packages developers: Highlighting for C/C++ code, after all 
 
 Minimal approach: I tried Positron and it is just not for me. I prefer a lightweight, fast, and simple R-focused IDE. Simpler is designed to be minimalistic and efficient, allowing myself to focus on R code without unnecessary distractions. Plus, with my arthritis I am more of a keyboard user than a mouse user.
 
-Open Source: As a Manjaro Linux user, I feel the non-Ubuntu Linux world is underserved when it comes to readily available software, often relying on volunteers around the world that port DEB/RPM files. Simpler starts upside-down by providing an easy way to build and package the software for any Linux distribution, and it is fully Open Source under the Apache 2.0 License.
-
-Educational purposes: When it is more complete, I will use it in my lectures/tutorials. I think its minimal design will help students focus on learning R without being overwhelmed by complex IDE features and without the temptation of using AI tools for coding on early stages of learning programming. I am totally fine with the use of AI tools for mundane tasks in advanced courses where students already know programming fundamentals.
-
 ## Installers
 
 I provided an installer for Windows. You can download it [here](https://github.com/pachadotdev/r-gui-2/releases/download/v0.4.0/R-GUI-2-0.4.0-Setup.exe).
+
+The installer is built using GitHub Actions (this provides a clean room) but you need to click "More info" and then "Run anyway" when you open the installer as I do not currently have a paid license to sign my installers.
+
+![simpler](windows1.png "Click 'More Info'")
+![simpler](windows2.png "Then 'Run anyway'")
 
 ## Build and test
 
@@ -64,3 +65,7 @@ sudo pacman -U simpler-*.pkg.tar.zst
 ## License
 
 Simpler is licensed under the Apache License 2.0. See the [LICENSE](LICENSE) file for details.
+
+## Support this work
+
+Please consider donating on [Buy Me A Coffee](https://buymeacoffee.com/pacha) or sponsoring me on [GitHub](https://github.com/sponsors/pachadotdev).
