@@ -1,6 +1,6 @@
 # Simpler - Made with Qt
 
-Suggested donation of 1 GBP
+Suggested donation of 3 GBP
 
 [![BuyMeACoffee](https://raw.githubusercontent.com/pachadotdev/buymeacoffee-badges/main/bmc-blue.svg)](https://buymeacoffee.com/pacha)
 
