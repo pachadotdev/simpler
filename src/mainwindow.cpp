@@ -462,10 +462,18 @@ CodeEditor* MainWindow::getCurrentEditor()
 
 void MainWindow::about()
 {
-    QMessageBox::about(this, "About",
-                      "Simpler\n\n"
-                      "A Qt-based software to ease using R.\n\n"
-                      "Released under the Apache 2.0 License.");
+    QMessageBox box(this);
+    box.setWindowTitle("About");
+    box.setTextFormat(Qt::RichText);
+    box.setTextInteractionFlags(Qt::TextBrowserInteraction);
+    box.setText(
+        "Simpler<br><br>"
+        "A Qt-based software to ease using R.<br><br>"
+        "Released under the Apache 2.0 License.<br><br>"
+        "Please consider <a href=\"https://buymeacoffee.com/pacha\">donating</a> "
+        "or <a href=\"https://github.com/sponsors/pachadotdev\">sponsoring my work</a>."
+    );
+    box.exec();
 }
 
 void MainWindow::addNewEditorTab(const QString &title)
