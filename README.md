@@ -32,7 +32,7 @@ Minimal approach: I tried Positron and it is just not for me. I prefer a lightwe
 
 ## Installers
 
-I provided an installer for Windows. You can download it [here](https://github.com/pachadotdev/r-gui-2/releases/download/v0.4.0/R-GUI-2-0.4.0-Setup.exe).
+I provided an installer for Windows. You can download it [here](https://github.com/pachadotdev/simpler/releases/download/v0.4.0/Simpler-0.4.0-Setup.exe).
 
 The installer is built using GitHub Actions (this provides a clean room) but you need to click "More info" and then "Run anyway" when you open the installer as I do not currently have a paid license to sign my installers.
 
