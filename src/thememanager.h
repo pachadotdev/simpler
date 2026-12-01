@@ -5,7 +5,6 @@
 #include <QString>
 #include <QMap>
 #include <QColor>
-#include <QDir>
 
 struct EditorTheme {
     QString name;
@@ -55,14 +54,8 @@ public:
 private:
     ThemeManager();
     void initializeThemes();
-    void scanJsonThemes();
-    QString findThemesDirectory() const;
-    EditorTheme loadThemeFromJson(const QString &themeName) const;
-    EditorTheme parseJsonTheme(const QJsonObject &obj) const;
     
     QMap<QString, EditorTheme> themes;
-    QStringList jsonThemeNames;
-    QString themesDir;
     QString currentThemeName;
     QString monospaceFontName = QStringLiteral("Hack");
 };

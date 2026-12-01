@@ -40,10 +40,7 @@ jobs:
         run: cmake --build build -j$(nproc)
 
       # -- 4. Create DEB package ---------------------------------------------
-      # gogh-themes and fonts are installed next to the binary (per cmake
-      # install rules), so they land at /usr/bin/gogh-themes and /usr/bin/fonts
-      # which is where the runtime expects to find them (./gogh-themes relative
-      # to the binary).
+      # Fonts are installed next to the binary.
       - name: Create DEB package
         run: |
           PKG=package
@@ -52,7 +49,6 @@ jobs:
           mkdir -p $PKG/DEBIAN
 
           cp build/bin/simpler           $PKG/usr/bin/simpler
-          cp -r build/bin/gogh-themes $PKG/usr/bin/gogh-themes
           cp -r build/bin/fonts       $PKG/usr/bin/fonts
 
           cat > $PKG/usr/share/applications/simpler.desktop << 'EOF'

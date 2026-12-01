@@ -14,7 +14,6 @@
 #include <QSettings>
 #include <QTextStream>
 #include <QCloseEvent>
-#include <QVBoxLayout>
 #include <QMenu>
 #include <QFileInfo>
 #include <QTimer>
@@ -22,10 +21,6 @@
 #include <QStandardPaths>
 #include <QDir>
 #include <QSplitter>
-#include <QDialog>
-#include <QLabel>
-#include <QListWidget>
-#include <QDialogButtonBox>
 #include <QShortcut>
 #include <QDesktopServices>
 #include <QUrl>
@@ -808,86 +803,13 @@ void MainWindow::executeEditorCode(QString code)
 void MainWindow::changeTheme()
 {
     ThemeManager &themeMgr = ThemeManager::instance();
-    QStringList themes = themeMgr.availableThemes();
-    
-    // Create a dialog with theme selection, search bar, and attribution
-    QDialog dialog(this);
-    dialog.setWindowTitle(tr("Select Theme"));
-    dialog.setMinimumWidth(500);
-    dialog.setMinimumHeight(600);
-    
-    QVBoxLayout *layout = new QVBoxLayout(&dialog);
-    
-    // Add info label with attribution
-    QLabel *infoLabel = new QLabel(&dialog);
-    infoLabel->setOpenExternalLinks(true);
-    infoLabel->setTextFormat(Qt::RichText);
-    infoLabel->setText(
-        tr("Choose from <b>%1 themes</b><br>"
-           "<small>Themes from: <a href='https://github.com/Gogh-Co/Gogh'>Gogh Project</a></small>")
-        .arg(themes.count()));
-    layout->addWidget(infoLabel);
-    
-    // Add search bar
-    QLineEdit *searchBox = new QLineEdit(&dialog);
-    searchBox->setPlaceholderText(tr("Search themes..."));
-    searchBox->setClearButtonEnabled(true);
-    layout->addWidget(searchBox);
-    
-    // Theme list
-    QListWidget *themeList = new QListWidget(&dialog);
-    themeList->addItems(themes);
-    
-    // Select current theme
-    int currentIndex = themes.indexOf(themeMgr.currentTheme().name);
-    if (currentIndex >= 0) {
-        themeList->setCurrentRow(currentIndex);
-        themeList->scrollToItem(themeList->item(currentIndex));
-    }
+    const QStringList themes = themeMgr.availableThemes();
+    bool ok = false;
+    const QString selectedTheme = QInputDialog::getItem(
+        this, tr("Select Theme"), tr("Theme:"), themes,
+        qMax(0, themes.indexOf(themeMgr.currentTheme().name)), false, &ok);
 
-    layout->addWidget(themeList);
-    
-    // Connect search box to filter themes
-    connect(searchBox, &QLineEdit::textChanged, [themeList, themes](const QString &text) {
-        QString searchText = text.toLower();
-        
-        for (int i = 0; i < themeList->count(); ++i) {
-            QListWidgetItem *item = themeList->item(i);
-            if (item) {
-                QString themeName = item->text().toLower();
-                // Show items that contain the search text
-                bool matches = themeName.contains(searchText);
-                item->setHidden(!matches);
-            }
-        }
-        
-        // Select first visible item if current is hidden
-        if (themeList->currentItem() && themeList->currentItem()->isHidden()) {
-            for (int i = 0; i < themeList->count(); ++i) {
-                QListWidgetItem *item = themeList->item(i);
-                if (item && !item->isHidden()) {
-                    themeList->setCurrentItem(item);
-                    break;
-                }
-            }
-        }
-    });
-    
-    // Buttons
-    QDialogButtonBox *buttonBox = new QDialogButtonBox(
-        QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-    connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    layout->addWidget(buttonBox);
-    
-    // Handle double-click to apply immediately
-    connect(themeList, &QListWidget::itemDoubleClicked, &dialog, &QDialog::accept);
-    
-    // Focus search box initially
-    searchBox->setFocus();
-    
-    if (dialog.exec() == QDialog::Accepted && themeList->currentItem()) {
-        QString selectedTheme = themeList->currentItem()->text();
+    if (ok && !selectedTheme.isEmpty()) {
         
         qDebug() << "Applying theme:" << selectedTheme;
         

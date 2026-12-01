@@ -104,23 +104,6 @@ install(FILES ${CMAKE_SOURCE_DIR}/simpler-logo.svg
 install(FILES ${CMAKE_SOURCE_DIR}/src/simpler.png
     DESTINATION share/icons/hicolor/256x256/apps)
 
-# Copy gogh-themes into the binary output directory so the app always
-# finds `./gogh-themes` next to the executable during development.
-add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_SOURCE_DIR}/gogh-themes
-        $<TARGET_FILE_DIR:${PROJECT_NAME}>/gogh-themes
-    COMMENT "Copy gogh-themes to output directory next to the binary"
-)
-
-# Install gogh-themes next to the installed binary (so runtime still finds
-# `bin/gogh-themes` after `make install`). This keeps the runtime behavior
-# consistent between development and installed layouts.
-install(DIRECTORY ${CMAKE_SOURCE_DIR}/gogh-themes/
-    DESTINATION bin/gogh-themes
-    FILES_MATCHING PATTERN "*.json"
-)
-
 # Copy fonts into the binary output directory so the app always finds
 # `./fonts` next to the executable (useful on systems that don't ship
 # the Hack font, etc.).

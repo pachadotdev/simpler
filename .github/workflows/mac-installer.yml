@@ -36,15 +36,13 @@ jobs:
         run: cmake --build build -j$(sysctl -n hw.logicalcpu)
 
       # -- 4. Create .app bundle ---------------------------------------------
-      # The binary resolves gogh-themes and fonts as ./gogh-themes and ./fonts
-      # relative to itself, so both directories must live inside Contents/MacOS.
+      # The binary resolves fonts relative to itself inside Contents/MacOS.
       - name: Create .app bundle
         run: |
           mkdir -p Simpler/Contents/MacOS
           mkdir -p Simpler/Contents/Resources
 
           cp build/bin/simpler Simpler/Contents/MacOS/
-          cp -r build/bin/gogh-themes Simpler/Contents/MacOS/gogh-themes
           cp -r build/bin/fonts       Simpler/Contents/MacOS/fonts
           cp README.md                Simpler/Contents/Resources/
 

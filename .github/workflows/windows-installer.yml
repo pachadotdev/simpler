@@ -90,10 +90,9 @@ jobs:
           Invoke-WebRequest -Uri 'https://aka.ms/vs/17/release/vc_redist.x64.exe' `
             -OutFile installer\staging\vc_redist.x64.exe
 
-      - name: Copy runtime data (themes, fonts, R package)
+      - name: Copy runtime data (fonts, R package)
         shell: pwsh
         run: |
-          Copy-Item -Recurse gogh-themes  installer\staging\gogh-themes
           Copy-Item -Recurse fonts        installer\staging\fonts
           Copy-Item -Recurse simplerapi     installer\staging\simplerapi
 

@@ -87,10 +87,6 @@ Section "Simpler (required)" SecMain
   ; README (for MUI finish page)
   File "..\README.md"
 
-  ; -- Gogh colour themes ---------------------------------------------------
-  SetOutPath "$INSTDIR\gogh-themes"
-  File /r "staging\gogh-themes\*.*"
-
   ; -- Bundled fonts --------------------------------------------------------
   SetOutPath "$INSTDIR\fonts"
   File /r "staging\fonts\*.*"

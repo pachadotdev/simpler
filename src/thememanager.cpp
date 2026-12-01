@@ -1,15 +1,9 @@
 #include "thememanager.h"
-#include <QFile>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QDebug>
-#include <QCoreApplication>
+
 #include <QApplication>
-#include <QPalette>
-#include <QDir>
-#include <QFileInfo>
-#include <QSettings>
 #include <QFontDatabase>
+#include <QPalette>
+#include <QSettings>
 
 ThemeManager& ThemeManager::instance()
 {
@@ -18,17 +12,15 @@ ThemeManager& ThemeManager::instance()
 }
 
 ThemeManager::ThemeManager()
-    : currentThemeName("Dracula")
+    : currentThemeName("Dark")
 {
-    themesDir = findThemesDirectory();
-    
-    // Scan for available JSON themes
-    scanJsonThemes();
-    
-    // Load saved theme from settings
+    initializeThemes();
+
     QSettings settings("Simpler", "Simpler");
-    QString savedTheme = settings.value("theme").toString();
-    QString savedFont = settings.value("monospaceFont").toString();
+    const QString savedTheme = settings.value("theme").toString();
+    const QString savedFont = settings.value("monospaceFont").toString();
+    if (themes.contains(savedTheme))
+        currentThemeName = savedTheme;
     if (!savedFont.isEmpty() && availableMonospaceFonts().contains(savedFont))
         monospaceFontName = savedFont;
     if (!availableMonospaceFonts().contains(monospaceFontName)) {
@@ -36,73 +28,77 @@ ThemeManager::ThemeManager()
         if (!fonts.isEmpty())
             monospaceFontName = fonts.first();
     }
-    
-    if (!savedTheme.isEmpty() && jsonThemeNames.contains(savedTheme)) {
-        currentThemeName = savedTheme;
-    } else if (jsonThemeNames.contains("Dracula")) {
-        currentThemeName = "Dracula";
-    } else if (!jsonThemeNames.isEmpty()) {
-        currentThemeName = jsonThemeNames.first();
-    }
-    // Apply the selected theme to the application at startup
-    EditorTheme initial = getTheme(currentThemeName);
-    if (!initial.name.isEmpty()) {
-        applyTheme(initial);
-    }
+
+    applyTheme(currentTheme());
 }
 
-QString ThemeManager::findThemesDirectory() const
+void ThemeManager::initializeThemes()
 {
-    const QString path = QCoreApplication::applicationDirPath() + "/gogh-themes";
-    QDir dir(path);
-    if (dir.exists() && !dir.entryList(QStringList() << "*.json", QDir::Files).isEmpty()) {
-        return dir.absolutePath();
-    }
+    EditorTheme dark;
+    dark.name = "Dark";
+    dark.variant = "dark";
+    dark.background = QColor("#1e1f22");
+    dark.foreground = QColor("#dfe1e5");
+    dark.cursor = QColor("#dfe1e5");
+    dark.selection = QColor("#375a82");
+    dark.lineHighlight = QColor("#2a2b2e");
+    dark.lineNumber = QColor("#85888e");
+    dark.lineNumberBg = QColor("#1e1f22");
+    dark.keyword = QColor("#cf8e6d");
+    dark.function = QColor("#56a8f5");
+    dark.string = QColor("#6aab73");
+    dark.number = QColor("#2aacb8");
+    dark.comment = QColor("#8b8e94");
+    dark.operator_ = QColor("#dfe1e5");
 
-    qWarning() << "Themes directory not found at" << path;
-    return QString();
-}
+    EditorTheme light;
+    light.name = "Light";
+    light.variant = "light";
+    light.background = QColor("#ffffff");
+    light.foreground = QColor("#202124");
+    light.cursor = QColor("#202124");
+    light.selection = QColor("#c7ddf8");
+    light.lineHighlight = QColor("#f2f4f7");
+    light.lineNumber = QColor("#6c7078");
+    light.lineNumberBg = QColor("#f7f8fa");
+    light.keyword = QColor("#9e4a22");
+    light.function = QColor("#1750a3");
+    light.string = QColor("#067d17");
+    light.number = QColor("#1750a3");
+    light.comment = QColor("#6c7078");
+    light.operator_ = QColor("#202124");
 
-void ThemeManager::scanJsonThemes()
-{
-    if (themesDir.isEmpty()) {
-        qWarning() << "Themes directory not set, cannot scan for JSON themes";
-        return;
-    }
-    
-    QDir dir(themesDir);
-    QStringList filters;
-    filters << "*.json";
-    
-    QFileInfoList files = dir.entryInfoList(filters, QDir::Files | QDir::Readable);
-    
-    jsonThemeNames.clear();
-    for (const QFileInfo &fileInfo : files) {
-        // Read the JSON file to get the theme name
-        QFile file(fileInfo.absoluteFilePath());
-        if (file.open(QIODevice::ReadOnly)) {
-            QByteArray data = file.readAll();
-            file.close();
-            
-            QJsonDocument doc = QJsonDocument::fromJson(data);
-            if (doc.isObject()) {
-                QJsonObject obj = doc.object();
-                QString themeName = obj["name"].toString();
-                if (!themeName.isEmpty()) {
-                    jsonThemeNames.append(themeName);
-                }
-            }
-        }
-    }
-    
-    jsonThemeNames.sort(Qt::CaseInsensitive);
+    const char *darkAnsi[] = {
+        "#1e1f22", "#f75464", "#6aab73", "#c5a05a",
+        "#6c9ef8", "#c77dbb", "#4db5bd", "#dfe1e5",
+        "#85888e", "#ff7383", "#8ccb95", "#e4c078",
+        "#8fb6ff", "#e2a2d9", "#75d3da", "#ffffff"
+    };
+    const char *lightAnsi[] = {
+        "#202124", "#b22b3a", "#067d17", "#8c6200",
+        "#1750a3", "#8e398e", "#006e75", "#575b62",
+        "#6c7078", "#c42b3b", "#168328", "#986f00",
+        "#2365bc", "#a345a3", "#007f87", "#202124"
+    };
+    auto setAnsi = [](EditorTheme &theme, const char *const *colors) {
+        QColor *colorFields[] = {
+            &theme.color_01, &theme.color_02, &theme.color_03, &theme.color_04,
+            &theme.color_05, &theme.color_06, &theme.color_07, &theme.color_08,
+            &theme.color_09, &theme.color_10, &theme.color_11, &theme.color_12,
+            &theme.color_13, &theme.color_14, &theme.color_15, &theme.color_16
+        };
+        for (int i = 0; i < 16; ++i)
+            *colorFields[i] = QColor(colors[i]);
+    };
+    setAnsi(dark, darkAnsi);
+    setAnsi(light, lightAnsi);
+    themes.insert(dark.name, dark);
+    themes.insert(light.name, light);
 }
 
 QStringList ThemeManager::availableThemes() const
 {
-    QStringList allThemes = jsonThemeNames;
-    allThemes.sort(Qt::CaseInsensitive);
-    return allThemes;
+    return themes.keys();
 }
 
 QStringList ThemeManager::availableMonospaceFonts() const
@@ -112,7 +108,6 @@ QStringList ThemeManager::availableMonospaceFonts() const
         if (QFontDatabase::isFixedPitch(family))
             fonts.append(family);
     }
-
     fonts.sort(Qt::CaseInsensitive);
     return fonts;
 }
@@ -126,47 +121,13 @@ void ThemeManager::setMonospaceFont(const QString &family)
 {
     if (!availableMonospaceFonts().contains(family))
         return;
-
     monospaceFontName = family;
-    QSettings settings("Simpler", "Simpler");
-    settings.setValue("monospaceFont", family);
+    QSettings("Simpler", "Simpler").setValue("monospaceFont", family);
 }
 
 EditorTheme ThemeManager::getTheme(const QString &name) const
 {
-    // Check if it's already cached
-    if (themes.contains(name)) {
-        return themes.value(name);
-    }
-    
-    // Check if it's a JSON theme that needs to be loaded
-    if (jsonThemeNames.contains(name)) {
-        // Load it on-demand
-        EditorTheme theme = loadThemeFromJson(name);
-        if (!theme.name.isEmpty()) {
-            // Cache it for future use
-            const_cast<ThemeManager*>(this)->themes[name] = theme;
-            return theme;
-        }
-    }
-    
-    // Return a fallback theme
-    qWarning() << "Theme not found:" << name << ", returning fallback theme";
-    EditorTheme fallback;
-    fallback.name = "Fallback";
-    fallback.background = QColor("#282a36");
-    fallback.foreground = QColor("#f8f8f2");
-    fallback.selection = QColor("#44475a");
-    fallback.lineHighlight = QColor("#44475a");
-    fallback.lineNumber = QColor("#6272a4");
-    fallback.lineNumberBg = QColor("#21222c");
-    fallback.keyword = QColor("#ff79c6");
-    fallback.function = QColor("#50fa7b");
-    fallback.string = QColor("#f1fa8c");
-    fallback.number = QColor("#bd93f9");
-    fallback.comment = QColor("#6272a4");
-    fallback.operator_ = QColor("#ff79c6");
-    return fallback;
+    return themes.value(name, themes.value("Dark"));
 }
 
 EditorTheme ThemeManager::currentTheme() const
@@ -176,204 +137,68 @@ EditorTheme ThemeManager::currentTheme() const
 
 void ThemeManager::setCurrentTheme(const QString &name)
 {
-    EditorTheme theme = getTheme(name);
-    if (!theme.name.isEmpty()) {
-        currentThemeName = name;
-        applyTheme(theme);
-        
-        // Save to settings
-        QSettings settings("Simpler", "Simpler");
-        settings.setValue("theme", name);
-    }
-}
-
-static QColor blend(const QColor &a, const QColor &b, qreal t)
-{
-    return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * t,
-                            a.greenF() + (b.greenF() - a.greenF()) * t,
-                            a.blueF() + (b.blueF() - a.blueF()) * t);
+    if (!themes.contains(name))
+        return;
+    currentThemeName = name;
+    applyTheme(currentTheme());
+    QSettings("Simpler", "Simpler").setValue("theme", name);
 }
 
 QString ThemeManager::toStyleSheet(const EditorTheme &theme) const
 {
-    // Create a comprehensive stylesheet for the entire application
-    QString stylesheet;
-    QString cssFontFamily = monospaceFontName;
-    cssFontFamily.replace('\'', "\\'");
-    
-    // Main application colors
-    stylesheet += QString(
-        "QMainWindow, QWidget {"
-        "   background-color: %1;"
-        "   color: %2;"
-        "}"
-        "TerminalWidget {"
-        "   background-color: %1;"
-        "   color: %2;"
-        "}"
-        "QPlainTextEdit, QTextEdit {"
-        "   background-color: %1;"
-        "   color: %2;"
-        "   selection-background-color: %3;"
-        "   font-family: '%6', monospace;"
-        "}"
-        "QMenuBar {"
-        "   background-color: %8;"
-        "   border-bottom: 1px solid %7;"
-        "   color: %2;"
-        "}"
-        "QMenuBar::item:selected {"
-        "   background-color: %3;"
-        "}"
-        "QMenu {"
-        "   background-color: %1;"
-        "   color: %2;"
-        "   border: 1px solid %4;"
-        "}"
-        "QMenu::item:selected {"
-        "   background-color: %3;"
-        "}"
-        "QDockWidget {"
-        "   background-color: %1;"
-        "   color: %2;"
-        "}"
-        "QDockWidget::title {"
-        "   background-color: %5;"
-        "   color: %2;"
-        "   padding: 4px;"
-        "}"
-        "QTabWidget::pane {"
-        "   border: none;"
-        "   border-top: 1px solid %7;"
-        "   background-color: %1;"
-        "}"
+    QString font = monospaceFontName;
+    font.replace('\'', "\\'");
+    const bool dark = theme.variant == "dark";
+    const QString chrome = dark ? "#2b2d30" : "#f2f3f5";
+    const QString border = dark ? "#393b40" : "#d3d5d9";
+    const QString accent = dark ? "#4c8ed9" : "#3574c7";
+
+    return QString(
+        "QMainWindow, QWidget { background-color: %1; color: %2; }"
+        "TerminalWidget, QPlainTextEdit, QTextEdit { background-color: %1; color: %2; }"
+        "QPlainTextEdit, QTextEdit { selection-background-color: %3; font-family: '%6', monospace; }"
+        "QMenuBar, QToolBar, QStatusBar { background-color: %7; color: %2; }"
+        "QMenuBar, QToolBar { border-bottom: 1px solid %8; }"
+        "QStatusBar { border-top: 1px solid %8; }"
+        "QMenuBar::item { padding: 4px 8px; }"
+        "QMenuBar::item:selected, QMenu::item:selected { background-color: %3; }"
+        "QMenu { background-color: %7; color: %2; border: 1px solid %8; }"
+        "QMenu::item { padding: 5px 24px; }"
+        "QDockWidget { background-color: %7; color: %2; }"
+        "QDockWidget::title { background-color: %7; padding: 5px; }"
+        "QTabWidget::pane { border: none; border-top: 1px solid %8; background-color: %1; }"
         "QTabWidget::tab-bar { left: 0px; }"
-        "QTabBar {"
-        "   border: none;"
-        "   background-color: %8;"
-        "}"
-        "QTabBar::tab {"
-        "   background-color: %8;"
-        "   color: %4;"
-        "   padding: 5px 14px;"
-        "   border: none;"
-        "   border-right: 1px solid %7;"
-        "   border-bottom: 2px solid transparent;"
-        "}"
-        "QTabBar::tab:hover {"
-        "   background-color: %5;"
-        "}"
-        "QTabBar::tab:selected {"
-        "   background-color: %1;"
-        "   color: %2;"
-        "   border-bottom: 2px solid %3;"
-        "}"
-        "QSplitter::handle { background-color: %7; }"
-        "QSplitter::handle:horizontal {"
-        "   width: 5px;"
-        "   background: qlineargradient(x1:0, y1:0, x2:1, y2:0,"
-        "       stop:0 %8, stop:0.4 %8, stop:0.4 %7, stop:0.6 %7, stop:0.6 %8, stop:1 %8);"
-        "}"
-        "QSplitter::handle:vertical {"
-        "   height: 5px;"
-        "   background: qlineargradient(x1:0, y1:0, x2:0, y2:1,"
-        "       stop:0 %8, stop:0.4 %8, stop:0.4 %7, stop:0.6 %7, stop:0.6 %8, stop:1 %8);"
-        "}"
-        "QSplitter::handle:hover, QSplitter::handle:pressed { background: %3; }"
-        "QFrame { border: none; }"
-        "QAbstractScrollArea { border: none; }"
-        "QToolBar {"
-        "   background-color: %8;"
-        "   color: %2;"
-        "   border: none;"
-        "   border-bottom: 1px solid %7;"
-        "}"
-        "QStatusBar {"
-        "   border-top: 1px solid %7;"
-        "   background-color: %8;"
-        "   color: %2;"
-        "}"
-        "QScrollBar:vertical {"
-        "   background: %5;"
-        "   width: 12px;"
-        "}"
-        "QScrollBar::handle:vertical {"
-        "   background: %4;"
-        "   min-height: 20px;"
-        "}"
-        "QScrollBar:horizontal {"
-        "   background: %5;"
-        "   height: 12px;"
-        "}"
-        "QScrollBar::handle:horizontal {"
-        "   background: %4;"
-        "   min-width: 20px;"
-        "}"
-        "QPushButton {"
-        "   background-color: %5;"                              // use lineHighlight for button background
-        "   color: %2;"
-        "   border: 1px solid %4;"                              // subtle border using lineNumber
-        "   padding: 5px;"
-        "}"
-        "QPushButton:hover {"
-        "   background-color: %3;"
-        "}"
-        "QToolButton {"
-        "   background-color: transparent;"
-        "   color: %2;"
-        "   border: none;"
-        "   padding: 4px;"
-        "}"
-        "QToolButton:hover {"
-        "   background-color: %5;"
-        "}"
-        "QLineEdit, QComboBox {"
-        "   background-color: %5;"
-        "   color: %2;"
-        "   border: 1px solid %4;"
-        "   padding: 3px;"
-        "}"
-        "QListWidget {"
-        "   background-color: %1;"
-        "   color: %2;"
-        "   border: none;"
-        "}"
-        "QListWidget::item:selected {"
-        "   background-color: %3;"
-        "}"
-        "QTreeView, QTableView {"
-        "   background-color: %1;"
-        "   color: %2;"
-        "   alternate-background-color: %5;"
-        "   border: none;"
-        "}"
-        "QHeaderView::section {"
-        "   background-color: %8;"
-        "   color: %2;"
-        "   padding: 4px;"
-        "   border: none;"
-        "   border-right: 1px solid %7;"
-        "   border-bottom: 1px solid %7;"
-        "}"
-    ).arg(theme.background.name())
-     .arg(theme.foreground.name())
-     .arg(theme.selection.name())
-     .arg(theme.lineNumber.name())
-     .arg(theme.lineHighlight.name())
-     .arg(cssFontFamily)
-     .arg(blend(theme.background, theme.foreground, 0.18).name())
-     .arg(blend(theme.background, theme.foreground, 0.06).name());
-    
-    return stylesheet;
+        "QTabBar { background-color: %7; border: none; }"
+        "QTabBar::tab { background-color: %7; color: %4; padding: 6px 12px;"
+        " border: none; border-bottom: 2px solid transparent; }"
+        "QTabBar::tab:hover { background-color: %5; color: %2; }"
+        "QTabBar::tab:selected { background-color: %1; color: %2; border-bottom: 2px solid %9; }"
+        "QSplitter::handle { background-color: %8; }"
+        "QSplitter::handle:horizontal { width: 3px; }"
+        "QSplitter::handle:vertical { height: 3px; }"
+        "QSplitter::handle:hover, QSplitter::handle:pressed { background-color: %9; }"
+        "QFrame, QAbstractScrollArea { border: none; }"
+        "QScrollBar:vertical { background: %7; width: 10px; }"
+        "QScrollBar::handle:vertical { background: %4; min-height: 24px; }"
+        "QScrollBar:horizontal { background: %7; height: 10px; }"
+        "QScrollBar::handle:horizontal { background: %4; min-width: 24px; }"
+        "QPushButton { background-color: %7; color: %2; border: 1px solid %8; padding: 5px 10px; }"
+        "QPushButton:hover, QToolButton:hover { background-color: %5; }"
+        "QToolButton { background-color: transparent; color: %2; border: none; padding: 4px; }"
+        "QLineEdit, QComboBox { background-color: %1; color: %2; border: 1px solid %8; padding: 4px; }"
+        "QLineEdit:focus, QComboBox:focus { border: 1px solid %9; }"
+        "QListWidget, QTreeView, QTableView { background-color: %1; color: %2;"
+        " alternate-background-color: %5; selection-background-color: %3; border: none; }"
+        "QHeaderView::section { background-color: %7; color: %2; padding: 4px;"
+        " border: none; border-right: 1px solid %8; border-bottom: 1px solid %8; }"
+    ).arg(theme.background.name(), theme.foreground.name(), theme.selection.name(),
+          theme.lineNumber.name(), theme.lineHighlight.name(), font, chrome, border, accent);
 }
 
 void ThemeManager::applyTheme(const EditorTheme &theme) const
 {
-    // Install stylesheet
     qApp->setStyleSheet(toStyleSheet(theme));
 
-    // Build and apply a QPalette that matches the theme so native widgets
-    // and style elements render with correct colors.
     QPalette pal;
     pal.setColor(QPalette::Window, theme.background);
     pal.setColor(QPalette::WindowText, theme.foreground);
@@ -385,176 +210,5 @@ void ThemeManager::applyTheme(const EditorTheme &theme) const
     pal.setColor(QPalette::HighlightedText, theme.foreground);
     pal.setColor(QPalette::ToolTipBase, theme.lineHighlight);
     pal.setColor(QPalette::ToolTipText, theme.foreground);
-
     qApp->setPalette(pal);
-}
-
-EditorTheme ThemeManager::loadThemeFromJson(const QString &themeName) const
-{
-    if (themesDir.isEmpty()) {
-        qWarning() << "Themes directory not set";
-        return themes.value("Light", themes.value("Dracula"));
-    }
-    
-    // Find the JSON file with this theme name
-    QDir dir(themesDir);
-    QStringList filters;
-    filters << "*.json";
-    
-    QFileInfoList files = dir.entryInfoList(filters, QDir::Files | QDir::Readable);
-    
-    QString targetFile;
-    for (const QFileInfo &fileInfo : files) {
-        QFile file(fileInfo.absoluteFilePath());
-        if (file.open(QIODevice::ReadOnly)) {
-            QByteArray data = file.readAll();
-            file.close();
-            
-            QJsonDocument doc = QJsonDocument::fromJson(data);
-            if (doc.isObject()) {
-                QJsonObject obj = doc.object();
-                if (obj["name"].toString() == themeName) {
-                    targetFile = fileInfo.absoluteFilePath();
-                    break;
-                }
-            }
-        }
-    }
-    
-    if (targetFile.isEmpty()) {
-        qWarning() << "Theme file not found for:" << themeName;
-        return themes.value("Light", themes.value("Dracula"));
-    }
-    
-    // Re-open and parse the file
-    QFile file(targetFile);
-    if (!file.open(QIODevice::ReadOnly)) {
-        qWarning() << "Failed to open theme file:" << targetFile;
-        return themes.value("Light", themes.value("Dracula"));
-    }
-    
-    QByteArray data = file.readAll();
-    file.close();
-    
-    QJsonDocument doc = QJsonDocument::fromJson(data);
-    if (!doc.isObject()) {
-        qWarning() << "Invalid JSON in theme file:" << targetFile;
-        return themes.value("Light", themes.value("Dracula"));
-    }
-    
-    EditorTheme theme = parseJsonTheme(doc.object());
-    
-    if (theme.name.isEmpty()) {
-        qWarning() << "Failed to parse theme:" << themeName;
-        return themes.value("Light", themes.value("Dracula"));
-    }
-    
-    // qDebug() << "Loaded theme:" << theme.name << "from" << QFileInfo(targetFile).fileName();
-    
-    return theme;
-}
-
-EditorTheme ThemeManager::parseJsonTheme(const QJsonObject &obj) const
-{
-    EditorTheme theme;
-    
-    try {
-        theme.name = obj["name"].toString();
-        theme.author = obj["author"].toString();
-        theme.variant = obj["variant"].toString();
-        
-        // Parse colors with defaults
-        theme.background = QColor(obj["background"].toString("#000000"));
-        theme.foreground = QColor(obj["foreground"].toString("#FFFFFF"));
-        theme.cursor = QColor(obj["cursor"].toString(theme.foreground.name()));
-        
-        // Parse ANSI colors
-        theme.color_01 = QColor(obj["color_01"].toString("#000000"));
-        theme.color_02 = QColor(obj["color_02"].toString("#FF0000"));
-        theme.color_03 = QColor(obj["color_03"].toString("#00FF00"));
-        theme.color_04 = QColor(obj["color_04"].toString("#FFFF00"));
-        theme.color_05 = QColor(obj["color_05"].toString("#0000FF"));
-        theme.color_06 = QColor(obj["color_06"].toString("#FF00FF"));
-        theme.color_07 = QColor(obj["color_07"].toString("#00FFFF"));
-        theme.color_08 = QColor(obj["color_08"].toString("#FFFFFF"));
-        theme.color_09 = QColor(obj["color_09"].toString("#808080"));
-        theme.color_10 = QColor(obj["color_10"].toString("#FF8080"));
-        theme.color_11 = QColor(obj["color_11"].toString("#80FF80"));
-        theme.color_12 = QColor(obj["color_12"].toString("#FFFF80"));
-        theme.color_13 = QColor(obj["color_13"].toString("#8080FF"));
-        theme.color_14 = QColor(obj["color_14"].toString("#FF80FF"));
-        theme.color_15 = QColor(obj["color_15"].toString("#80FFFF"));
-        theme.color_16 = QColor(obj["color_16"].toString("#FFFFFF"));
-        
-        // Validate colors
-        if (!theme.background.isValid()) {
-            qWarning() << "Invalid background color, using default";
-            theme.background = QColor("#000000");
-        }
-        if (!theme.foreground.isValid()) {
-            qWarning() << "Invalid foreground color, using default";
-            theme.foreground = QColor("#FFFFFF");
-        }
-        
-        // Set selection color (slightly lighter/darker than background)
-        QColor bg = theme.background;
-        int selectionLightness = bg.lightness() + (bg.lightness() < 128 ? 20 : -20);
-        selectionLightness = qBound(0, selectionLightness, 255);
-        
-        // For grayscale colors (hue = -1), use RGB manipulation instead of HSL
-        if (bg.hue() == -1) {
-            int r = qBound(0, bg.red() + (bg.lightness() < 128 ? 20 : -20), 255);
-            int g = qBound(0, bg.green() + (bg.lightness() < 128 ? 20 : -20), 255);
-            int b = qBound(0, bg.blue() + (bg.lightness() < 128 ? 20 : -20), 255);
-            theme.selection = QColor(r, g, b);
-        } else {
-            theme.selection = QColor::fromHsl(bg.hue(), bg.saturation(), selectionLightness);
-        }
-        
-        // Validate selection color
-        if (!theme.selection.isValid()) {
-            qWarning() << "Invalid selection color calculated, using fallback";
-            theme.selection = QColor(bg.red() + 20, bg.green() + 20, bg.blue() + 20);
-        }
-        
-        // Set line highlight (slightly different from background)
-        int lineHighlightLightness = bg.lightness() + (bg.lightness() < 128 ? 10 : -10);
-        lineHighlightLightness = qBound(0, lineHighlightLightness, 255);
-        
-        if (bg.hue() == -1) {
-            int r = qBound(0, bg.red() + (bg.lightness() < 128 ? 10 : -10), 255);
-            int g = qBound(0, bg.green() + (bg.lightness() < 128 ? 10 : -10), 255);
-            int b = qBound(0, bg.blue() + (bg.lightness() < 128 ? 10 : -10), 255);
-            theme.lineHighlight = QColor(r, g, b);
-        } else {
-            theme.lineHighlight = QColor::fromHsl(bg.hue(), bg.saturation(), lineHighlightLightness);
-        }
-        
-        // Validate line highlight color
-        if (!theme.lineHighlight.isValid()) {
-            qWarning() << "Invalid line highlight color calculated, using fallback";
-            theme.lineHighlight = QColor(bg.red() + 10, bg.green() + 10, bg.blue() + 10);
-        }
-        
-        // Set line number colors
-        theme.lineNumber = theme.color_09; // Bright black
-        theme.lineNumberBg = theme.background;
-        
-        // Map ANSI colors to syntax highlighting
-        theme.keyword = theme.color_06;   // Magenta - keywords
-        theme.function = theme.color_03;  // Green - functions
-        theme.string = theme.color_04;    // Yellow - strings
-        theme.number = theme.color_05;    // Blue - numbers
-        theme.comment = theme.color_09;   // Bright black - comments
-        theme.operator_ = theme.color_02; // Red - operators
-        
-    } catch (const std::exception &e) {
-        qWarning() << "Exception parsing theme:" << e.what();
-        theme.name.clear(); // Mark as invalid
-    } catch (...) {
-        qWarning() << "Unknown exception parsing theme";
-        theme.name.clear(); // Mark as invalid
-    }
-    
-    return theme;
 }

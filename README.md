@@ -16,7 +16,7 @@ Here is a screenshot of the current version:
 
 ## Features
 
-Simpler offers a clean and user-friendly interface for writing, running, and debugging R code. It includes: syntax highlighting, an integrated R console, and themes support (obtained from https://github.com/Gogh-Co/Gogh).
+Simpler offers a clean and user-friendly interface for writing, running, and debugging R code. It includes syntax highlighting, an integrated R console, and built-in light and dark themes.
 
 Features in progress:
 
