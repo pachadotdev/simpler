@@ -63,10 +63,10 @@ MainWindow::MainWindow(QWidget *parent)
         }
     });
 
-    // ── File browser spans the full window height ────────────────────────────
+    // ── File browser ─────────────────────────────────────────────────────────
     fileBrowser = new FileBrowser(this);
 
-    // ── Top-right: tabbed pane (Environment / Help / Plots) ─────────────────
+    // ── Right panes: Environment above Files / Help / Plots ──────────────────
     QString plotChannelFile = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
                           .filePath("simpler_plot_port");
     QString plotSizeFile = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
@@ -76,28 +76,40 @@ MainWindow::MainWindow(QWidget *parent)
     helpPane = new HelpPane(console, this);
     m_rightTabs = new QTabWidget(this);
     m_rightTabs->addTab(envPane,   tr("Environment"));
-    m_rightTabs->addTab(helpPane,  tr("Help"));
-    m_rightTabs->addTab(plotPane, tr("Plots"));
+    auto *bottomRightTabs = new QTabWidget(this);
+    bottomRightTabs->addTab(fileBrowser, tr("Files"));
+    bottomRightTabs->addTab(helpPane, tr("Help"));
+    bottomRightTabs->addTab(plotPane, tr("Plots"));
 
-    // ── Top row: editor beside Environment / Help / Plots ───────────────────
-    m_topSplitter = new QSplitter(Qt::Horizontal, this);
-    m_topSplitter->addWidget(editorTabs);
-    m_topSplitter->addWidget(m_rightTabs);
-    m_topSplitter->setChildrenCollapsible(false);
+    // ── Left column: editor above console ────────────────────────────────────
+    m_leftSplitter = new QSplitter(Qt::Vertical, this);
+    m_leftSplitter->addWidget(editorTabs);
+    m_leftSplitter->addWidget(consoleTabs);
+    m_leftSplitter->setChildrenCollapsible(false);
 
-    // ── Center: top workspace over R console ────────────────────────────────
-    m_centerSplitter = new QSplitter(Qt::Vertical, this);
-    m_centerSplitter->addWidget(m_topSplitter);
-    m_centerSplitter->addWidget(consoleTabs);
-    m_centerSplitter->setChildrenCollapsible(false);
+    // ── Right column: environment above files / help / plots ─────────────────
+    m_rightSplitter = new QSplitter(Qt::Vertical, this);
+    m_rightSplitter->addWidget(m_rightTabs);
+    m_rightSplitter->addWidget(bottomRightTabs);
+    m_rightSplitter->setChildrenCollapsible(false);
 
-    // ── Outer horizontal splitter (files | workspace) ───────────────────────
-    m_outerSplitter = new QSplitter(Qt::Horizontal, this);
-    m_outerSplitter->addWidget(fileBrowser);
-    m_outerSplitter->addWidget(m_centerSplitter);
-    m_outerSplitter->setChildrenCollapsible(false);
+    auto syncRows = [](QSplitter *source, QSplitter *target) {
+        target->setSizes(source->sizes());
+        source->setSizes(target->sizes());
+    };
+    connect(m_leftSplitter, &QSplitter::splitterMoved, this, [this, syncRows]() {
+        syncRows(m_leftSplitter, m_rightSplitter);
+    });
+    connect(m_rightSplitter, &QSplitter::splitterMoved, this, [this, syncRows]() {
+        syncRows(m_rightSplitter, m_leftSplitter);
+    });
 
-    setCentralWidget(m_outerSplitter);
+    m_workspaceSplitter = new QSplitter(Qt::Horizontal, this);
+    m_workspaceSplitter->addWidget(m_leftSplitter);
+    m_workspaceSplitter->addWidget(m_rightSplitter);
+    m_workspaceSplitter->setChildrenCollapsible(false);
+
+    setCentralWidget(m_workspaceSplitter);
 
     createMenus();
     menuBar()->setNativeMenuBar(false);
@@ -229,7 +241,6 @@ void MainWindow::createMenus()
     
     // View menu
     viewMenu = menuBar()->addMenu(tr("&View"));
-
     QAction *themeAct = new QAction(tr("&Theme..."), this);
     themeAct->setShortcut(Qt::CTRL | Qt::Key_T);
     connect(themeAct, &QAction::triggered, this, &MainWindow::changeTheme);
@@ -413,45 +424,37 @@ void MainWindow::loadSettings()
             ed->setFontSize(m_globalFontSize);
     }
 
-    // Restore splitter sizes, or fall back to defaults (15 % files, 85 % workspace).
-    QByteArray outerState  = settings.value("outerSplitter").toByteArray();
-    QByteArray centerState = settings.value("centerSplitter").toByteArray();
-    QByteArray topState    = settings.value("topSplitter").toByteArray();
+    // Restore splitter sizes, or fall back to defaults.
+    QByteArray workspaceState = settings.value("workspaceSplitter").toByteArray();
+    QByteArray leftState = settings.value("leftSplitter",
+                                          settings.value("centerSplitter")).toByteArray();
 
-    if (outerState.isEmpty() || !m_outerSplitter->restoreState(outerState)) {
+    if (workspaceState.isEmpty() || !m_workspaceSplitter->restoreState(workspaceState)) {
         QTimer::singleShot(0, this, [this]() {
-            int total = m_outerSplitter->width();
-            m_outerSplitter->setSizes({total * 15 / 100,
-                                       total * 85 / 100});
+            int total = m_workspaceSplitter->width();
+            m_workspaceSplitter->setSizes({total * 75 / 100, total * 25 / 100});
         });
     }
 
-    if (!centerState.isEmpty()) {
-        m_centerSplitter->restoreState(centerState);
-    } else {
+    if (leftState.isEmpty() || !m_leftSplitter->restoreState(leftState)) {
         QTimer::singleShot(0, this, [this]() {
-            int total = m_centerSplitter->height();
-            m_centerSplitter->setSizes({total * 60 / 100, total * 40 / 100});
+            int total = m_leftSplitter->height();
+            m_leftSplitter->setSizes({total * 60 / 100, total * 40 / 100});
         });
     }
 
-    if (!topState.isEmpty()) {
-        m_topSplitter->restoreState(topState);
-    } else {
-        QTimer::singleShot(0, this, [this]() {
-            int total = m_topSplitter->width();
-            m_topSplitter->setSizes({total * 75 / 100, total * 25 / 100});
-        });
-    }
+    QTimer::singleShot(0, this, [this]() {
+        m_rightSplitter->setSizes(m_leftSplitter->sizes());
+        m_leftSplitter->setSizes(m_rightSplitter->sizes());
+    });
 }
 
 void MainWindow::saveSettings()
 {
     QSettings settings("Simpler", "Simpler");
     settings.setValue("geometry",           saveGeometry());
-    settings.setValue("outerSplitter",      m_outerSplitter->saveState());
-    settings.setValue("centerSplitter",     m_centerSplitter->saveState());
-    settings.setValue("topSplitter",        m_topSplitter->saveState());
+    settings.setValue("workspaceSplitter",  m_workspaceSplitter->saveState());
+    settings.setValue("leftSplitter",       m_leftSplitter->saveState());
     settings.setValue("globalFontSize",     m_globalFontSize);
     settings.setValue("suggestionsEnabled", m_suggestionsEnabled);
 }
