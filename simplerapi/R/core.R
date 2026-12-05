@@ -130,7 +130,8 @@ get_env_info <- function() {
 #'
 #' Makes R draw into an off-screen Cairo PNG device. After every top-level
 #' command the current plot is re-rendered at the pane size (at 2x scale for
-#' sharper output) and sent to the Simpler over a localhost socket.
+#' sharper output) and sent to the Simpler over a localhost socket. The
+#' settimeout package is required for automatic redraws while R is idle.
 #'
 #' @param port_file File containing the localhost TCP port used by the Simpler.
 #' @param size_file File containing the requested plot width and height in pixels.
@@ -141,6 +142,8 @@ init_plot_capture <- function(port_file, size_file) {
   live_path <- file.path(tempdir(), "simpler_live%03d.png")
   last_signature <- NULL
   last_recorded <- NULL
+  last_rendered_size <- NULL
+  refresh_file <- paste0(size_file, ".refresh")
   save_file <- paste0(size_file, ".save")
   save_result_file <- paste0(size_file, ".saveresult")
 
@@ -182,6 +185,23 @@ init_plot_capture <- function(port_file, size_file) {
     invisible(NULL)
   }
 
+  render_plot <- function(recorded, size) {
+    render <- function() {
+      live <- grDevices::dev.cur()
+      open_png(size, file = png_path)
+      on.exit({
+        grDevices::dev.off()
+        if (live > 1L && live %in% grDevices::dev.list())
+          grDevices::dev.set(live)
+      })
+      grDevices::replayPlot(recorded)
+    }
+    render()
+    send_png()
+    last_rendered_size <<- size
+    invisible(NULL)
+  }
+
   capture_plot <- function(force = FALSE) {
     if (grDevices::dev.cur() == 1L)
       return(invisible(NULL))
@@ -190,19 +210,26 @@ init_plot_capture <- function(port_file, size_file) {
     signature <- list(if (!is.null(recorded)) serialize(recorded, NULL), size)
     if (!force && identical(signature, last_signature))
       return(invisible(NULL))
-    last_signature <<- signature
-    if (!is.null(recorded))
-      last_recorded <<- recorded
     if (is.null(recorded))
       return(invisible(NULL))
-    # Render the recorded plot on a throw-away device so the live device keeps
-    # its state and later calls such as lines() or text() still work.
-    live <- grDevices::dev.cur()
-    open_png(size, file = png_path)
-    grDevices::replayPlot(recorded)
-    grDevices::dev.off()
-    grDevices::dev.set(live)
-    send_png()
+    last_recorded <<- recorded
+    render_plot(recorded, size)
+    last_signature <<- signature
+    invisible(NULL)
+  }
+
+  process_resize_request <- function() {
+    force <- file.exists(refresh_file)
+    if (force)
+      try(file.remove(refresh_file), silent = TRUE)
+    if (is.null(last_recorded))
+      return(invisible(NULL))
+    size <- requested_size()
+    if (force || !identical(size, last_rendered_size)) {
+      render_plot(last_recorded, size)
+      if (!is.null(last_signature))
+        last_signature[[2L]] <<- size
+    }
     invisible(NULL)
   }
 
@@ -249,12 +276,15 @@ init_plot_capture <- function(port_file, size_file) {
     invisible(NULL)
   }
 
-  if (requireNamespace("later", quietly = TRUE)) {
-    poll_save <- function() {
+  if (requireNamespace("settimeout", quietly = TRUE)) {
+    poll_requests <- function() {
       tryCatch(process_save_request(), error = function(e) NULL)
-      later::later(poll_save, delay = 0.15)
+      tryCatch(process_resize_request(), error = function(e) NULL)
+      settimeout::set_timeout(poll_requests, 150)
     }
-    later::later(poll_save, delay = 0.15)
+    settimeout::set_timeout(poll_requests, 150)
+  } else {
+    message("simplerapi: install settimeout to enable plot redraws while R is idle")
   }
 
   options(device = function(width = 7, height = 5, ...) open_png())
@@ -361,15 +391,15 @@ resolve_help_url <- function(topic, file = NULL) {
 #' begins polling \code{queue_file} for help-topic requests from the Simpler
 #' frontend. Each line in \code{queue_file} is treated as a topic; the
 #' resulting URL is written to \code{url_file}. Polling is done via
-#' \code{later::later()} so it runs in R's idle event loop and produces
-#' \strong{no} console output. If the \code{later} package is unavailable
+#' \code{settimeout::set_timeout()} so it runs in R's idle event loop and produces
+#' \strong{no} console output. If the \code{settimeout} package is unavailable
 #' the function falls back to an \code{addTaskCallback} polling strategy
 #' which only fires after the user runs a top-level command.
 #'
 #' @param port_file  Path where the httpd port should be written.
 #' @param queue_file Path the IDE writes topic requests into.
 #' @param url_file   Path where the resolved URL is written for the IDE.
-#' @param interval   Polling interval in seconds (only used with \code{later}).
+#' @param interval   Polling interval in seconds (only used with \code{settimeout}).
 #' @export
 init_help_pane <- function(port_file, queue_file, url_file, interval = 0.15) {
   # Start the httpd silently. start = NA is idempotent.
@@ -389,12 +419,12 @@ init_help_pane <- function(port_file, queue_file, url_file, interval = 0.15) {
     invisible(NULL)
   }
 
-  if (requireNamespace("later", quietly = TRUE)) {
+  if (requireNamespace("settimeout", quietly = TRUE)) {
     poll <- function() {
       tryCatch(process_queue(), error = function(e) NULL)
-      later::later(poll, delay = interval)
+      settimeout::set_timeout(poll, interval * 1000)
     }
-    later::later(poll, delay = interval)
+    settimeout::set_timeout(poll, interval * 1000)
   } else {
     # Fallback: only fires after each top-level command, but still silent.
     cb_name <- "simpler_help_pane"

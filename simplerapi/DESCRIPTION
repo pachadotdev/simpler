@@ -8,5 +8,5 @@ License: Apache License 2.0
 Encoding: UTF-8
 LazyData: true
 Imports: jsonlite
-Suggests: later
+Suggests: settimeout
 Config/roxygen2/version: 8.1.0

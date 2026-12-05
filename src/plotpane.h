@@ -29,7 +29,6 @@ public slots:
 
 signals:
     void plotUpdated();
-    void plotResizeRequested();
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
@@ -45,6 +44,7 @@ private:
     void requestSave(const QString &fmt, const QString &file, int w, int h);
     void readPlotData();
     void writePlotSize();
+    void requestPlotRefresh();
     void applyZoom();
     void scheduleFit();
     void scheduleInitialRefresh();

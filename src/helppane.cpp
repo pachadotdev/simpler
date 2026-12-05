@@ -312,7 +312,7 @@ void HelpPane::applyThemeStyle()
 void HelpPane::resolveHelpTopic(const QString &topic)
 {
     // Silent channel: write the topic to the queue file. The simplerapi R package
-    // (init_help_pane) polls this file via later::later() and writes the
+    // (init_help_pane) polls this file via settimeout::set_timeout() and writes the
     // resolved URL to m_helpUrlFilePath without ever touching stdin/stdout.
     QFile f(m_helpQueueFilePath);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {

@@ -13,6 +13,7 @@
 #include <QSpinBox>
 #include <QStandardPaths>
 #include <QFile>
+#include <QSaveFile>
 #include <QResizeEvent>
 #include <QSizePolicy>
 #include <QScrollBar>
@@ -87,13 +88,17 @@ PlotPane::PlotPane(const QString &plotChannelFile, const QString &plotSizeFile,
     m_resizeTimer = new QTimer(this);
     m_resizeTimer->setSingleShot(true);
     m_resizeTimer->setInterval(150);
-    connect(m_resizeTimer, &QTimer::timeout,
-            this, &PlotPane::plotResizeRequested);
+    connect(m_resizeTimer, &QTimer::timeout, this, &PlotPane::writePlotSize);
 
     connect(m_saveBtn, &QPushButton::clicked, this, &PlotPane::savePlot);
     connect(m_zoomInBtn,  &QPushButton::clicked, this, &PlotPane::zoomIn);
     connect(m_zoomOutBtn, &QPushButton::clicked, this, &PlotPane::zoomOut);
-    connect(m_zoomFitBtn, &QPushButton::clicked, this, &PlotPane::zoomFit);
+    connect(m_zoomFitBtn, &QPushButton::clicked, this, [this]() {
+        m_userZoomed = false;
+        zoomFit();
+        writePlotSize();
+        requestPlotRefresh();
+    });
 
     // The first size is written before the pane has completed its layout.
     // Refresh once the viewport has its real dimensions so the initial plot
@@ -160,13 +165,23 @@ void PlotPane::writePlotSize()
         return;
     const QSize size(qMax(320, viewportSize.width()), qMax(240, viewportSize.height()));
 
-    QFile sizeFile(m_plotSizeFile);
+    QSaveFile sizeFile(m_plotSizeFile);
     if (sizeFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
         sizeFile.write(QByteArray::number(size.width()));
         sizeFile.write(" ");
         sizeFile.write(QByteArray::number(size.height()));
         sizeFile.write("\n");
+        sizeFile.commit();
     }
+}
+
+void PlotPane::requestPlotRefresh()
+{
+    if (m_plotSizeFile.isEmpty() || m_currentPixmap.isNull())
+        return;
+    QFile request(m_plotSizeFile + ".refresh");
+    if (request.open(QIODevice::WriteOnly))
+        request.close();
 }
 
 void PlotPane::applyZoom()
@@ -202,7 +217,7 @@ void PlotPane::scheduleInitialRefresh()
     m_initialRefreshScheduled = true;
     QTimer::singleShot(0, this, [this]() {
         writePlotSize();
-        emit plotResizeRequested();
+        requestPlotRefresh();
     });
 }
 
@@ -399,7 +414,6 @@ void PlotPane::requestSave(const QString &fmt, const QString &file, int w, int h
 void PlotPane::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
-    writePlotSize();
     if (m_resizeTimer)
         m_resizeTimer->start();
     if (!m_userZoomed)
