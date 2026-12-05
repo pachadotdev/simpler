@@ -51,14 +51,13 @@ private:
     // Console tabs (center-bottom)
     QTabWidget *consoleTabs = nullptr;
 
-    // Right-panel tab widget (Help / Environment / Plots)
+    // Right-panel tab widget (Environment / Help / Plots)
     QTabWidget *m_rightTabs = nullptr;
-    QTabWidget *m_plotTabs  = nullptr;
-    QSplitter  *m_rightSplitter = nullptr;  // vertical: Environment/Help over Plots
 
     // Splitters
-    QSplitter  *m_outerSplitter  = nullptr;  // horizontal: files | editor+console | right
-    QSplitter  *m_centerSplitter = nullptr;  // vertical:   editorTabs | consoleTabs
+    QSplitter  *m_outerSplitter  = nullptr;  // horizontal: files | workspace
+    QSplitter  *m_centerSplitter = nullptr;  // vertical:   top workspace | console
+    QSplitter  *m_topSplitter    = nullptr;  // horizontal: editor | Environment/Help/Plots
 
     // Components
     TerminalWidget  *console     = nullptr;
