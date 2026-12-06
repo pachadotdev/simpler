@@ -53,6 +53,7 @@ private:
     QStringList shellArgs;
     QStringList envList;          // POSIX child environment (unused on Windows)
     EditorTheme currentTheme;
+    bool  m_isR = false;
     bool  ptyStarted = false;
     bool  suppressInternalOutput = false;
     bool  suppressInternalPrompt = false;

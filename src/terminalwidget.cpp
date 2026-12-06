@@ -42,6 +42,7 @@
 #else
 #  include <unistd.h>
 #  include <fcntl.h>
+#  include <poll.h>
 #  include <signal.h>
 #  include <sys/ioctl.h>
 #  include <sys/wait.h>
@@ -140,10 +141,32 @@ public:
         : QThread(parent), handle(h) {}
 #else
     explicit PtyReaderThread(int fd, QObject *parent = nullptr)
-        : QThread(parent), fd(fd) {}
+        : QThread(parent), fd(fd) {
+        // Closing the PTY in another thread does not reliably interrupt read().
+        if (::pipe(wakeFds) == 0) {
+            ::fcntl(wakeFds[0], F_SETFD, FD_CLOEXEC);
+            ::fcntl(wakeFds[1], F_SETFD, FD_CLOEXEC);
+        }
+    }
+
+    ~PtyReaderThread() override {
+        if (wakeFds[0] >= 0) ::close(wakeFds[0]);
+        if (wakeFds[1] >= 0) ::close(wakeFds[1]);
+    }
 #endif
 
-    void requestStop() { stopped.store(true); }
+    void requestStop() {
+        stopped.store(true);
+#ifndef Q_OS_WIN
+        if (wakeFds[1] >= 0) {
+            const char byte = 0;
+            ssize_t result;
+            do {
+                result = ::write(wakeFds[1], &byte, 1);
+            } while (result < 0 && errno == EINTR);
+        }
+#endif
+    }
 
 signals:
     void dataReady(QByteArray data);
@@ -160,6 +183,16 @@ protected:
         }
 #else
         while (!stopped.load()) {
+            struct pollfd fds[] = {{fd, POLLIN, 0}, {wakeFds[0], POLLIN, 0}};
+            const int result = ::poll(fds, wakeFds[0] >= 0 ? 2 : 1,
+                                      wakeFds[0] >= 0 ? -1 : 100);
+            if (result < 0) {
+                if (errno == EINTR) continue;
+                break;
+            }
+            if (stopped.load() || (wakeFds[0] >= 0 && fds[1].revents)) break;
+            if (result == 0) continue;
+            if (!(fds[0].revents & POLLIN)) break;
             ssize_t n = ::read(fd, buf, sizeof(buf));
             if (n <= 0) break;
             emit dataReady(QByteArray(buf, static_cast<int>(n)));
@@ -172,6 +205,7 @@ private:
     HANDLE handle;
 #else
     int fd;
+    int wakeFds[2] = {-1, -1};
 #endif
     std::atomic<bool> stopped{false};
 };
@@ -230,6 +264,7 @@ TerminalWidget::TerminalWidget(const QString &shell, QWidget *parent)
     : QAbstractScrollArea(parent)
     , m_screen(80, 24)
 {
+    m_isR = shell.compare("R", Qt::CaseInsensitive) == 0;
     currentTheme = ThemeManager::instance().currentTheme();
 
     // ── Resolve shell path ──────────────────────────────────────────────────
@@ -258,9 +293,28 @@ TerminalWidget::TerminalWidget(const QString &shell, QWidget *parent)
                     (rBin + ";" + path).toStdWString().c_str());
         }
     } else {
-        QString pwsh = QStandardPaths::findExecutable("pwsh");
-        shellPath = pwsh.isEmpty() ? QStandardPaths::findExecutable("powershell") : pwsh;
-        if (shellPath.isEmpty()) shellPath = "powershell.exe";
+        const QString pathBash = QStandardPaths::findExecutable("bash.exe");
+        const QString systemDrive = qEnvironmentVariable("SystemDrive", "C:");
+        const QStringList cygwinCandidates = {
+            pathBash,
+            systemDrive + "/cygwin64/bin/bash.exe",
+            systemDrive + "/cygwin/bin/bash.exe"
+        };
+        for (const QString &candidate : cygwinCandidates) {
+            if (!candidate.isEmpty() && QFileInfo(candidate).isFile() &&
+                QFileInfo(QFileInfo(candidate).dir().filePath("cygwin1.dll")).isFile()) {
+                shellPath = candidate;
+                break;
+            }
+        }
+        if (shellPath.isEmpty())
+            shellPath = QStandardPaths::findExecutable("pwsh.exe");
+        if (shellPath.isEmpty())
+            shellPath = QStandardPaths::findExecutable("powershell.exe");
+        if (shellPath.isEmpty())
+            shellPath = QStandardPaths::findExecutable("cmd.exe");
+        if (shellPath.isEmpty())
+            shellPath = "cmd.exe";
     }
 #else
     if (!shell.isEmpty()) {
@@ -314,7 +368,8 @@ TerminalWidget::TerminalWidget(const QString &shell, QWidget *parent)
 #else
     // Build an explicit envp for execve.
     for (const QString &key : sysEnv.keys()) {
-        if (key != "LANG" && key != "LC_ALL" && key != "TERM" && key != "R_PROFILE_USER")
+        if (key != "LANG" && key != "LC_ALL" && key != "TERM" &&
+            (key != "R_PROFILE_USER" || !m_isR))
             envList << key + "=" + sysEnv.value(key);
     }
     envList << "LANG=en_US.UTF-8"
@@ -383,11 +438,23 @@ TerminalWidget::~TerminalWidget()
         pty = nullptr;
     }
 #else
-    // 1. Kill the shell so the PTY master sees EOF.
     if (shellPid > 0) {
         ::kill(shellPid, SIGTERM);
     }
-    // 2. Close the PTY fd - this unblocks ::read() in PtyReaderThread.
+#endif
+    if (ptyReader) {
+        ptyReader->requestStop();
+#ifdef Q_OS_WIN
+        if (!ptyReader->wait(3000)) {
+            ptyReader->terminate();
+            ptyReader->wait(1000);
+        }
+#else
+        ptyReader->wait();
+#endif
+        ptyReader = nullptr;
+    }
+#ifndef Q_OS_WIN
     if (ptyFd >= 0) {
         ::close(ptyFd);
         ptyFd = -1;
@@ -396,18 +463,6 @@ TerminalWidget::~TerminalWidget()
         ::close(ptySlaveFd);
         ptySlaveFd = -1;
     }
-#endif
-    // 3. Wait for the reader thread to finish (fd/handle closure makes it exit).
-    if (ptyReader) {
-        ptyReader->requestStop();
-        if (!ptyReader->wait(3000)) {
-            ptyReader->terminate();
-            ptyReader->wait(1000);
-        }
-        ptyReader = nullptr;
-    }
-#ifndef Q_OS_WIN
-    // 4. Reap the child process.
     if (shellPid > 0) {
         int status;
         ::waitpid(shellPid, &status, WNOHANG);
@@ -467,10 +522,12 @@ void TerminalWidget::startPty()
     std::wstring wCmd = cmd.toStdWString();
 
     PROCESS_INFORMATION pi{};
+    const std::wstring workingDir = QDir::toNativeSeparators(
+        m_workingDir.isEmpty() ? QDir::homePath() : m_workingDir).toStdWString();
     const BOOL launched = CreateProcessW(
         nullptr, wCmd.data(), nullptr, nullptr, FALSE,
         EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
-        nullptr, nullptr, &si.StartupInfo, &pi);
+        nullptr, workingDir.c_str(), &si.StartupInfo, &pi);
 
     DeleteProcThreadAttributeList(attrList);
     HeapFree(GetProcessHeap(), 0, attrList);
@@ -479,8 +536,9 @@ void TerminalWidget::startPty()
         const DWORD error = GetLastError();
         pty->hProcess = INVALID_HANDLE_VALUE;
         pty->hThread = INVALID_HANDLE_VALUE;
-        const QString message = QString("Unable to start R. Rterm.exe was not found or could not be "
-                                        "launched (Windows error %1).").arg(error);
+        const QString message = m_isR
+            ? tr("Unable to start R. Rterm.exe was not found or could not be launched (Windows error %1).").arg(error)
+            : tr("Unable to start terminal %1 (Windows error %2).").arg(shellPath).arg(error);
         qWarning().noquote() << message;
         showMessage(message, 1);
         CloseHandle(pty->hPtyIn);
@@ -615,7 +673,7 @@ void TerminalWidget::onPtyReaderFinished()
 #endif
 
     // Only auto-restart for R sessions.
-    if (QFileInfo(shellPath).fileName().toLower() != "r")
+    if (!m_isR)
         return;
 
     // Print a notice in the terminal before restarting.
@@ -1163,7 +1221,7 @@ void TerminalWidget::contextMenuEvent(QContextMenuEvent *event)
 
     QAction *clear = menu->addAction(tr("Clear"));
     connect(clear, &QAction::triggered, this, [this]() {
-        if (QFileInfo(shellPath).fileName().toLower() == "r")
+        if (m_isR)
             executeCommand("clear()");
         else
             writeToPty("\x0c");  // Ctrl+L clears most shells

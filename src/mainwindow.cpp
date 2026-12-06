@@ -56,8 +56,8 @@ MainWindow::MainWindow(QWidget *parent)
     consoleTabs->tabBar()->setTabButton(0, QTabBar::RightSide, nullptr);
     consoleTabs->tabBar()->setTabButton(0, QTabBar::LeftSide,  nullptr);
     connect(consoleTabs, &QTabWidget::tabCloseRequested, this, [this](int index) {
-        if (index > 0) {
-            QWidget *w = consoleTabs->widget(index);
+        QWidget *w = consoleTabs->widget(index);
+        if (w && w != console) {
             consoleTabs->removeTab(index);
             delete w;
         }
@@ -213,8 +213,7 @@ void MainWindow::createMenus()
         if (!consoleTabs) return;
         TerminalWidget *active = qobject_cast<TerminalWidget*>(consoleTabs->currentWidget());
         if (active) {
-            QString shellName = QFileInfo(active->getShell()).fileName().toLower();
-            if (shellName == "r") {
+            if (active == console) {
                 active->executeCommand("clear()");
             } else {
                 // Ctrl+L clears most shells; TerminalWidget routes this to the PTY
@@ -242,7 +241,7 @@ void MainWindow::createMenus()
     // View menu
     viewMenu = menuBar()->addMenu(tr("&View"));
     QAction *themeAct = new QAction(tr("&Theme..."), this);
-    themeAct->setShortcut(Qt::CTRL | Qt::Key_T);
+    themeAct->setShortcut(Qt::CTRL | Qt::SHIFT | Qt::Key_T);
     connect(themeAct, &QAction::triggered, this, &MainWindow::changeTheme);
     viewMenu->addAction(themeAct);
 
@@ -273,6 +272,19 @@ void MainWindow::createMenus()
     makeFontSC(QKeySequence(Qt::CTRL | Qt::Key_Minus),  -1);
     makeFontSC(QKeySequence(Qt::CTRL | Qt::Key_0),       0);
     QMenu *terminalMenuBar = menuBar()->addMenu(tr("&Terminal"));
+    QAction *newTermAct = terminalMenuBar->addAction(tr("New Terminal"));
+    newTermAct->setShortcut(Qt::CTRL | Qt::Key_T);
+    connect(newTermAct, &QAction::triggered, this, [this]() {
+        auto *terminal = new TerminalWidget(QString(), this);
+        if (!m_currentDir.isEmpty())
+            terminal->setWorkingDirectory(m_currentDir);
+        connect(terminal, &TerminalWidget::fontSizeAdjustRequested,
+                this, &MainWindow::adjustAllTerminalFontSize);
+        terminal->setInitialFontSize(m_globalFontSize);
+        const int index = consoleTabs->addTab(terminal, tr("Terminal"));
+        consoleTabs->setCurrentIndex(index);
+        terminal->setFocus();
+    });
     QAction *openTermAct = terminalMenuBar->addAction(tr("Open System Terminal"));
     connect(openTermAct, &QAction::triggered, this, &MainWindow::openSystemTerminal);
 
@@ -599,16 +611,6 @@ void MainWindow::openDirectory()
     
     if (!dirPath.isEmpty()) {
         setWorkingDirectory(dirPath);
-
-        // cd in every non-R terminal tab.
-        const QString cdCmd = QString("cd '%1'\n").arg(dirPath);
-        for (int i = 1; i < consoleTabs->count(); ++i) {
-            if (auto *tw = qobject_cast<TerminalWidget*>(consoleTabs->widget(i))) {
-                QString shellName = QFileInfo(tw->getShell()).fileName().toLower();
-                if (shellName != "r")
-                    tw->writeToShell(cdCmd);
-            }
-        }
 
         statusBar()->showMessage(tr("Working directory: %1").arg(dirPath), 5000);
     }

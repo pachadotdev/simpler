@@ -18,6 +18,8 @@ Here is a screenshot of the current version:
 
 Simpler offers a clean and user-friendly interface for writing, running, and debugging R code. It includes syntax highlighting, an integrated R console, and built-in light and dark themes.
 
+Use **Terminal > New Terminal** to open additional shell tabs alongside the R console. New tabs start in the open directory (or your home directory); existing shell tabs keep their own working directories. On Windows, Simpler prefers Cygwin bash, then PowerShell, then CMD; on Linux and macOS it uses the shell specified by `SHELL`, falling back to bash.
+
 Features in progress:
 
 * code completion
